@@ -60,15 +60,15 @@ export function createApp({ db, mailer = createMailer(db), clock = () => new Dat
 
   app.get('/api/leads', requireUser, (req, res) => {
     const scope = leadScope(req.user);
-    const leads = db
-      .prepare(`SELECT * FROM leads WHERE ${scope.where} ORDER BY created_at DESC`)
+    // One query for the whole list (owner name and notes count included), not two extra queries per lead.
+    const rows = db
+      .prepare(
+        `SELECT leads.*,
+                (SELECT name FROM users WHERE users.id = leads.owner_id) AS owner_name,
+                (SELECT COUNT(*) FROM notes WHERE notes.lead_id = leads.id) AS notes_count
+         FROM leads WHERE ${scope.where} ORDER BY leads.created_at DESC`,
+      )
       .all(...scope.params);
-
-    const rows = leads.map((lead) => {
-      const owner = lead.owner_id ? db.prepare('SELECT name FROM users WHERE id = ?').get(lead.owner_id) : null;
-      const { count } = db.prepare('SELECT COUNT(*) AS count FROM notes WHERE lead_id = ?').get(lead.id);
-      return { ...lead, owner_name: owner?.name ?? null, notes_count: count };
-    });
 
     res.json(rows);
   });
