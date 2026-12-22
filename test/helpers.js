@@ -4,10 +4,10 @@ import { createMailer } from '../server/lib/mailer.js';
 
 // Starts the API on a random port with a fresh in-memory database.
 // Pass an existing `db` to start another app instance on the same database (like a second Lambda copy).
-export async function startTestServer({ clock, db: existingDb } = {}) {
+export async function startTestServer({ clock, db: existingDb, mailer } = {}) {
   const db = existingDb ?? openDb(':memory:');
   if (!existingDb) migrate(db);
-  const app = createApp({ db, mailer: createMailer(db, { delayMs: 5 }), clock });
+  const app = createApp({ db, mailer: mailer ?? createMailer(db, { delayMs: 5 }), clock });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, () => resolve(s));
   });
